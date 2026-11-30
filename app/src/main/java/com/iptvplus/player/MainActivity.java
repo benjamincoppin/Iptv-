@@ -242,6 +242,48 @@ public class MainActivity extends Activity {
         js("window.App&&App.recFolderPicked&&App.recFolderPicked(" + ok + "," + JSONObject.quote(RecStorage.describe(this)) + ")");
     }
 
+    // ---------- phone orientation for the live TV page ----------
+    private android.view.OrientationEventListener orientListener;
+    private int releaseWhen = -1; // 0: when held upright, 1: when held sideways
+
+    private boolean rotationLocked() {
+        try { return android.provider.Settings.System.getInt(getContentResolver(), android.provider.Settings.System.ACCELEROMETER_ROTATION, 1) == 0; }
+        catch (Throwable t) { return false; }
+    }
+
+    private void applyOrientation(String mode) {
+        releaseWhen = -1;
+        if ("landscape".equals(mode)) {
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+            releaseWhen = 1;
+        } else if ("portrait".equals(mode)) {
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+            releaseWhen = 0;
+        } else if ("auto".equals(mode)) {
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_USER);
+        } else {
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+        }
+        if (releaseWhen >= 0) {
+            if (orientListener == null) {
+                orientListener = new android.view.OrientationEventListener(this) {
+                    @Override public void onOrientationChanged(int deg) {
+                        if (deg == ORIENTATION_UNKNOWN || releaseWhen < 0) return;
+                        boolean side = (deg > 60 && deg < 120) || (deg > 240 && deg < 300);
+                        boolean up = deg < 30 || deg > 330;
+                        if ((releaseWhen == 1 && side) || (releaseWhen == 0 && up)) {
+                            releaseWhen = -1;
+                            disable();
+                            // with the phone's rotation lock on, keep the orientation the button chose
+                            if (!rotationLocked()) setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_USER);
+                        }
+                    }
+                };
+            }
+            if (orientListener.canDetectOrientation()) orientListener.enable();
+        } else if (orientListener != null) orientListener.disable();
+    }
+
     @Override public void onConfigurationChanged(Configuration c) {
         super.onConfigurationChanged(c);
         hideSystemUi();
@@ -684,6 +726,33 @@ public class MainActivity extends Activity {
             } catch (Exception e) {
                 return false;
             }
+        }
+
+        /**
+         * auto: follow the phone (portrait or landscape), landscape / portrait: forced by a button,
+         * then the phone's own rotation takes over again once it is held that way. free: app default.
+         */
+        @JavascriptInterface public void setOrientation(final String mode) {
+            ui.post(new Runnable() {
+                @Override public void run() {
+                    if (isTv) return;
+                    applyOrientation(mode);
+                }
+            });
+        }
+
+        /** Places the video in a band at the top of the screen (CSS px), or full screen when height <= 0. */
+        @JavascriptInterface public void setVideoBox(final int top, final int height) {
+            ui.post(new Runnable() {
+                @Override public void run() {
+                    float d = getResources().getDisplayMetrics().density;
+                    FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT,
+                            height > 0 ? Math.round(height * d) : FrameLayout.LayoutParams.MATCH_PARENT, android.view.Gravity.TOP);
+                    lp.topMargin = height > 0 ? Math.round(top * d) : 0;
+                    videoBox.setLayoutParams(lp);
+                    player.refreshLayout();
+                }
+            });
         }
 
         @JavascriptInterface public void setLandscape(final boolean on) {

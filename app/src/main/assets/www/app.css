@@ -459,3 +459,44 @@ body.kbd .recs .rrow.f.focused{box-shadow:0 0 0 3px var(--text);background:var(-
 .lv .infobar .pb{position:relative}
 .lv .infobar .pb b{position:absolute;left:0;top:0;bottom:0;background:rgba(255,255,255,.28)}
 .lv .infobar .pb i{position:relative}
+
+/* ---------- TV en direct : téléphone ---------- */
+.lv .pvbar,.lv .pvplay{display:none}
+.lv.phoneland .pvbar{display:flex;position:absolute;left:0;right:0;top:0;align-items:center;gap:8px;padding:10px 12px;z-index:4;pointer-events:none;transition:opacity .2s}
+.lv.phoneland .pvbar>*{pointer-events:auto}
+.lv.phoneland .pvbar [data-pv="back"],.lv.phoneland .pvbar .pvlive,.lv.phoneland .pvbar [data-pv="aspect"]{display:none}
+.lv.phoneland.nopanel.noinfo .pvbar{opacity:0;pointer-events:none}
+.lv.phoneland .pvbar .pvb{pointer-events:auto}
+.lv .pvb{width:40px;height:40px;border-radius:20px;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;color:#fff;flex:none}
+.lv .pvb svg{width:19px;height:19px}
+.lv .pvfs{background:var(--accent);color:#111}
+.lv .pvfs .ico-out{display:none}
+.lv.phoneland .pvfs .ico-in{display:none}
+.lv.phoneland .pvfs .ico-out{display:block}
+.lv .pvsp{flex:1}
+.lv .pvlive{display:flex;align-items:center;gap:6px;background:rgba(0,0,0,.6);padding:4px 9px;border-radius:12px;font-size:11px;font-weight:700;letter-spacing:.05em;color:#fff}
+.lv .pvlive i{width:7px;height:7px;border-radius:4px;background:var(--live)}
+
+.lv.portrait{display:flex;flex-direction:column}
+.lv.portrait .infobar,.lv.portrait .panel{background:var(--bg)}
+.lv.portrait .tapzone{display:none}
+.lv.portrait .pvbar{display:flex;position:absolute;left:0;right:0;top:0;height:var(--vh);align-items:flex-start;gap:8px;padding:10px;z-index:4;pointer-events:none}
+.lv.portrait .pvbar>*{pointer-events:auto}
+.lv.portrait .pvbar .pvlive{position:absolute;left:12px;top:calc(var(--vh) - 34px)}
+.lv.portrait .pvplay{display:block;position:absolute;left:0;right:0;top:0;height:var(--vh);z-index:3;background:none}
+.lv.portrait .pvplay.paused::after{content:'';position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:28px;background:rgba(0,0,0,.55) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M8 5v14l11-7z' fill='white'/%3E%3C/svg%3E") center/24px no-repeat}
+.lv.portrait .infobar{position:relative;left:auto;right:auto;bottom:auto;order:1;margin-top:var(--vh);background:none;padding:14px 16px 6px;opacity:1}
+.lv.portrait .infobar .q{font-size:11px}
+.lv.portrait .panel{position:relative;order:2;flex:1;min-height:0;flex-direction:column;transform:none!important;opacity:1!important}
+.lv.portrait .cats{order:2;width:auto;display:flex;flex-direction:row;gap:8px;overflow-x:auto;overflow-y:hidden;padding:8px 16px 10px;background:none;border-top:1px solid var(--line);flex:none}
+.lv.portrait .cats .ph{display:none}
+.lv.portrait .cat{flex:none;width:auto;padding:8px 14px;border-radius:17px;background:var(--card);font-size:13px;font-weight:600}
+.lv.portrait .cat.active{background:var(--accent);color:#111}
+.lv.portrait .chans{order:3;width:auto;flex:1;min-height:0;background:none;padding:0 8px 16px;overflow-y:auto}
+.lv.portrait .chans .chead{display:none}
+.lv.portrait .panel>.tsctl{order:1;padding:2px 16px 12px}
+.lv.portrait .tsctl{display:flex}
+.lv.portrait .tsbadge{top:calc(var(--vh) - 50px);right:12px;z-index:4;padding:6px 10px;font-size:12px}
+.lv.portrait .tsbadge small{display:none}
+.lv.portrait .loading{top:calc(var(--vh) / 2)}
+.lv.portrait .lvmsg{top:calc(var(--vh) / 2)}

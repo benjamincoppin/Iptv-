@@ -19,6 +19,33 @@
     return { id: s.stream_id, name: U.cleanName(s.name), icon: s.stream_icon, num: s.num, cat: s.category_id };
   }
 
+  // ---------- phone held upright ----------
+  var portrait = false;
+  function isPhone() { return !document.body.classList.contains('tv') && !!Native.setVideoBox; }
+  function videoH() { return Math.round(window.innerWidth * 9 / 16); }
+  function onResize() {
+    if (!el) return;
+    var p = isPhone() && window.innerHeight > window.innerWidth;
+    var changed = p !== portrait;
+    portrait = p;
+    el.classList.toggle('portrait', p);
+    el.classList.toggle('phoneland', isPhone() && !p);
+    el.style.setProperty('--vh', videoH() + 'px');
+    // the live controls sit under the programme info in portrait, in the channel panel otherwise
+    var ts = el.querySelector('.tsctl'), panel = el.querySelector('.panel'), chead = el.querySelector('.chead');
+    if (ts && panel && chead) {
+      if (p && ts.parentNode !== panel) panel.insertBefore(ts, panel.firstChild);
+      else if (!p && ts.parentNode === panel) chead.parentNode.insertBefore(ts, chead.nextSibling);
+    }
+    if (p) { Native.setVideoBox(0, videoH()); el.classList.remove('nopanel', 'noinfo'); }
+    else Native.setVideoBox(0, 0);
+    if (changed && !p && el.querySelector('.panel')) hidePanel();
+  }
+  function toggleFullscreen() {
+    if (!Native.setOrientation) return;
+    Native.setOrientation(portrait ? 'landscape' : 'portrait');
+  }
+
   L.start = function (o) {
     o = o || {};
     if (L.open) { if (o.id) playById(o.id); if (o.restart) setTimeout(restartProgramme, 300); return; }
@@ -32,8 +59,13 @@
     Nav.pushRoot(layer);
     Nav.handler = onKey;
     NativeEvents.owner = L;
-    Native.setLandscape(true);
-    el.querySelector('.tapzone').addEventListener('click', function () { togglePanel(); });
+    if (isPhone()) {
+      // phone: follows how it is held — portrait = video on top + list below, landscape = full screen
+      if (Native.setOrientation) Native.setOrientation('auto'); else Native.setLandscape(true);
+      window.addEventListener('resize', onResize);
+      onResize();
+    } else Native.setLandscape(true);
+    el.querySelector('.tapzone').addEventListener('click', function () { if (portrait) return; togglePanel(); });
 
     Promise.all([API.categories('live'), API.liveStreams()]).then(function (r) {
       if (!L.open) return;
@@ -68,10 +100,26 @@
         '<div class="chans nav-group" data-pad-top="40"><div class="chead"><button class="ph catpick f"></button><button class="f aspbtn" aria-label="Format d\'image">' + ASPECT_ICON + '<span></span></button></div><div class="tsctl"></div><div class="clist"></div></div>' +
       '</div>' +
       '<div class="tsbadge" style="display:none"></div>' +
+      '<div class="pvbar"><button class="f pvb" data-pv="back" aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>' +
+        '<span class="pvlive"><i></i>DIRECT</span><span class="pvsp"></span>' +
+        '<button class="f pvb" data-pv="aspect" aria-label="Format de l\'image">' + ASPECT_ICON + '</button>' +
+        '<button class="f pvb pvfs" data-pv="fs" aria-label="Plein écran"><svg class="ico-in" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><svg class="ico-out" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button></div>' +
+      '<button class="pvplay" aria-label="Lecture / pause"></button>' +
       '<div class="infobar"><div class="l1"><span class="cn"></span><span class="tm"></span><span class="rec" style="display:none">● REC</span><span class="q"></span></div><div class="now"></div><div class="pb"><b style="width:0"></b><i style="width:0"></i></div><div class="nx"></div></div>' +
       '<div class="loading" style="display:none"><div class="spinner"></div></div>');
     U.$$('.cat', el).forEach(function (b) { b.addEventListener('click', function () { selectCat(b.dataset.c, true); }); });
     el.querySelector('.aspbtn').addEventListener('click', function () { Aspect.choose('live', updateAspectBtn); });
+    el.querySelector('.pvbar').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-pv]'); if (!b) return;
+      if (b.dataset.pv === 'back') { L.close(); App.returnFromOverlay(); }
+      else if (b.dataset.pv === 'aspect') Aspect.choose('live', updateAspectBtn);
+      else if (b.dataset.pv === 'fs') toggleFullscreen();
+    });
+    el.querySelector('.pvplay').addEventListener('click', function () {
+      if (portrait) { togglePause(); return; }
+      togglePanel();
+    });
+    if (isPhone()) onResize();
     el.querySelector('.tsctl').addEventListener('click', function (e) {
       var b = e.target.closest('[data-ts]'); if (!b) return;
       var a = b.dataset.ts;
@@ -110,6 +158,7 @@
     AS.set('lastLiveCat', id);
     list = listFor(id);
     U.$$('.cat', el).forEach(function (b) { b.classList.toggle('active', String(b.dataset.c) === String(id)); });
+    if (portrait) { var ac = el.querySelector('.cat.active'); if (ac && ac.scrollIntoView) ac.scrollIntoView({ inline: 'center', block: 'nearest' }); }
     var c = cats.find(function (x) { return String(x.id) === String(id); });
     el.querySelector('.catpick').innerHTML = U.esc(c ? c.name : '') + ' · ' + list.length + ' chaîne' + (list.length > 1 ? 's' : '') + ' <span class="catarrow">▾</span>';
     API.clearEpgQueue();
@@ -181,7 +230,7 @@
   function onChannelClick(b) {
     var s = list[+b.dataset.i];
     if (!s) return;
-    if (playing && s.stream_id === playing.stream_id) { hidePanel(); return; }
+    if (playing && s.stream_id === playing.stream_id) { if (portrait) toggleFullscreen(); else hidePanel(); return; }
     play(s);
   }
 
@@ -366,7 +415,13 @@
     return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + U.pad(m % 60);
   }
 
+  function updatePlayBtn() {
+    var b = el && el.querySelector('.pvplay');
+    if (b) b.classList.toggle('paused', !!(shift && shift.paused));
+  }
+
   function updateBadge() {
+    updatePlayBtn();
     var badge = el && el.querySelector('.tsbadge');
     if (!badge) return;
     if (!shift) { badge.style.display = 'none'; return; }
@@ -414,6 +469,7 @@
     Nav.focus(b || el.querySelector('.ch') || el.querySelector('.cat.active') || el.querySelector('.cat'));
   }
   function hidePanel() {
+    if (portrait) return;
     el.classList.add('nopanel');
     flashInfo();
     if (document.activeElement) document.activeElement.blur();
@@ -423,7 +479,7 @@
     if (!el) return;
     el.classList.remove('noinfo');
     clearTimeout(infoTimer);
-    infoTimer = setTimeout(function () { if (el && !panelOpen()) el.classList.add('noinfo'); }, 5000);
+    infoTimer = setTimeout(function () { if (el && !panelOpen() && !portrait) el.classList.add('noinfo'); }, 5000);
   }
 
   function channelMenu(s) {
@@ -527,7 +583,8 @@
 
   L.back = function () {
     if (Modal.isOpen()) { Modal.close(); return true; }
-    if (!panelOpen() && playing) { showPanel(true); return true; }
+    if (isPhone() && !portrait && Native.setOrientation) { toggleFullscreen(); return true; } // full screen → back to portrait
+    if (!panelOpen() && playing && !portrait) { showPanel(true); return true; }
     L.close();
     App.returnFromOverlay();
     return true;
@@ -545,7 +602,10 @@
   function closeInner() {
     L.open = false;
     Native.stop();
-    Native.setLandscape(false);
+    window.removeEventListener('resize', onResize);
+    if (Native.setVideoBox) Native.setVideoBox(0, 0);
+    if (Native.setOrientation && isPhone()) Native.setOrientation('free'); else Native.setLandscape(false);
+    portrait = false;
     API.clearEpgQueue();
     clearTimeout(infoTimer); clearInterval(clockTimer); clearInterval(tsTimer);
     shift = null;
