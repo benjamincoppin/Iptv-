@@ -49,6 +49,7 @@
   }
 
   P.start = function (o) {
+    autoRetried = false;
     // o: {kind, id, url, title, sub, startMs, hist, ext, next:function()->o|null, onClose}
     opts = o; ended = false; seekTarget = null; skipState = { intro: false, credits: false, subsDone: false };
     var oldSkip = document.querySelector('#layer .skipbtn'); if (oldSkip) oldSkip.remove();
@@ -279,8 +280,17 @@
     else if (type === 'buffering') { state.buffering = true; updateUi(); }
     else if (type === 'buffered' || type === 'rendering') { state.buffering = false; updateUi(); }
     else if (type === 'completed') onCompleted();
-    else if (type === 'error') showError(data);
+    else if (type === 'error') {
+      // one silent retry first: providers often refuse the first request for a moment
+      if (!autoRetried && opts && el) {
+        autoRetried = true;
+        setTimeout(function () { if (el && opts) Native.play(opts.url, state.pos || opts.startMs || 0); }, 1500);
+        return;
+      }
+      showError(data);
+    }
   };
+  var autoRetried = false;
 
   function saveHist(pos, dur) {
     if (!opts || !opts.hist) return;
@@ -319,6 +329,26 @@
     P.start(nx);
   }
 
+  // Ask the server what went wrong, to replace the generic message with the real cause
+  function explain(box) {
+    if (!window.API || !API.nativeCall || !Native.probe || !/^https?:/.test(opts.url || '')) return;
+    var p = U.$('p', box);
+    p.textContent = 'Recherche de la cause…';
+    API.nativeCall('probe', opts.url, '').then(function (t) {
+      var r = {}; try { r = JSON.parse(t); } catch (e) { }
+      var busy = window.Recordings && Recordings.supported() ? Recordings.all().filter(function (x) { return x.status === 'recording' || x.active; }).length : 0;
+      var busyTxt = busy ? ' Un téléchargement ou un enregistrement est en cours et utilise déjà une connexion de ton abonnement : mets-le en pause puis réessaie.' : '';
+      var msg, c = +r.code || 0, txt = String(r.text || '').toLowerCase();
+      if (c === 0) msg = 'Le serveur du fournisseur ne répond pas (' + (r.err || 'pas de réponse') + '). Vérifie ta connexion Internet, ou réessaie dans quelques minutes.';
+      else if (c === 401 || c === 403 || c === 458 || c === 509 || /max|connection|limit/.test(txt)) msg = 'Le fournisseur refuse la lecture (code ' + c + '). C\'est souvent le nombre maximum de connexions simultanées atteint (une autre appli, un autre appareil, un téléchargement…).' + busyTxt;
+      else if (c === 404 || c === 410) msg = 'Ce film n\'est plus disponible chez ton fournisseur (fichier introuvable, code ' + c + '). Ce n\'est pas un problème de l\'appli : signale-le à ton fournisseur ou essaie une autre version du film.';
+      else if (c >= 500) msg = 'Le serveur du fournisseur est en difficulté (code ' + c + '). Réessaie un peu plus tard.';
+      else if (c === 200 || c === 206) msg = (/text|html|json/.test(r.type || '') ? 'Le fournisseur renvoie une page d\'erreur au lieu de la vidéo : « ' + String(r.text || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) + ' ».' : 'Le fichier est bien accessible mais le lecteur n\'a pas réussi à le décoder. Essaie « Réessayer », sinon « Lecteur externe » (VLC).') + busyTxt;
+      else msg = 'Le fournisseur a répondu avec le code ' + c + '.' + busyTxt;
+      p.textContent = msg;
+    }, function () { p.textContent = 'Le flux n\'a pas pu être lu. Vérifie ta connexion ou réessaie.'; });
+  }
+
   function showError(data) {
     if (!el) return;
     var old = U.$('.pl-msg', el); if (old) old.remove();
@@ -326,6 +356,7 @@
       '<div class="actions"><button class="f btn primary" data-m="retry">Réessayer</button><button class="f btn" data-m="ext">Lecteur externe</button><button class="f btn" data-m="close">Fermer</button></div></div>');
     el.appendChild(box); el.classList.remove('idle');
     U.$('.center', el).style.display = 'none';
+    explain(box);
     box.querySelector('[data-m="retry"]').onclick = function () { box.remove(); Native.play(opts.url, state.pos || opts.startMs || 0); };
     box.querySelector('[data-m="ext"]').onclick = function () { if (!Native.openExternal(opts.url, opts.title)) U.toast('Aucun lecteur externe installé (ex. VLC)'); };
     box.querySelector('[data-m="close"]').onclick = function () { P.close(); };

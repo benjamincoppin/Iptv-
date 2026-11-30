@@ -549,6 +549,32 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface public String recProgress() { return RecordingService.progressJson(); }
 
+        /** Checks what the server answers for a stream the player could not open. */
+        @JavascriptInterface public void probe(final int id, final String url, final String unused) {
+            pool.execute(new Runnable() {
+                @Override public void run() {
+                    JSONObject o = new JSONObject();
+                    Net.Response r = null;
+                    try {
+                        r = Net.open(url, 10000, 15000, "bytes=0-1023");
+                        o.put("code", r.code);
+                        String ct = r.conn.getContentType();
+                        o.put("type", ct == null ? "" : ct);
+                        o.put("length", r.length);
+                        if (r.body != null && (ct == null || ct.startsWith("text") || ct.contains("json") || ct.contains("html"))) {
+                            byte[] b = new byte[300]; int n = r.body.read(b);
+                            o.put("text", n > 0 ? new String(b, 0, n, "UTF-8") : "");
+                        }
+                    } catch (Throwable t) {
+                        try { o.put("code", 0); o.put("err", String.valueOf(t.getMessage())); } catch (Exception ignored) { }
+                    } finally { if (r != null) r.close(); }
+                    try { o.put("busy", RecordingService.progressJson().length() > 2); } catch (Exception ignored) { }
+                    Diag.log("Diagnostic lecture : " + o);
+                    cacheDone(id, true, o.toString(), "");
+                }
+            });
+        }
+
         // ---------- films / episodes downloads ----------
         /** Adds a download to the queue (or returns the existing one for the same film / episode). */
         @JavascriptInterface public String dlAdd(String json) {
