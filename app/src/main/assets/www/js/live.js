@@ -105,6 +105,7 @@
         '<button class="f pvb" data-pv="aspect" aria-label="Format de l\'image">' + ASPECT_ICON + '</button>' +
         '<button class="f pvb pvfs" data-pv="fs" aria-label="Plein écran"><svg class="ico-in" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><svg class="ico-out" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button></div>' +
       '<button class="pvplay" aria-label="Lecture / pause"></button>' +
+      '<nav class="lvnav">' + ((document.getElementById('bottombar') || {}).innerHTML || '') + '</nav>' +
       '<div class="infobar"><div class="l1"><span class="cn"></span><span class="tm"></span><span class="rec" style="display:none">● REC</span><span class="q"></span></div><div class="now"></div><div class="pb"><b style="width:0"></b><i style="width:0"></i></div><div class="nx"></div></div>' +
       '<div class="loading" style="display:none"><div class="spinner"></div></div>');
     U.$$('.cat', el).forEach(function (b) { b.addEventListener('click', function () { selectCat(b.dataset.c, true); }); });
@@ -114,6 +115,16 @@
       if (b.dataset.pv === 'back') { L.close(); App.returnFromOverlay(); }
       else if (b.dataset.pv === 'aspect') Aspect.choose('live', updateAspectBtn);
       else if (b.dataset.pv === 'fs') toggleFullscreen();
+    });
+    // app menu at the bottom of the portrait page (same as the other pages)
+    U.$$('.lvnav [data-route]', el).forEach(function (b) {
+      b.classList.toggle('active', b.dataset.route === 'live');
+      b.addEventListener('click', function () {
+        var r = b.dataset.route;
+        if (r === 'live') return;
+        L.close();
+        App.go(r);
+      });
     });
     el.querySelector('.pvplay').addEventListener('click', function () {
       if (portrait) { togglePause(); return; }
