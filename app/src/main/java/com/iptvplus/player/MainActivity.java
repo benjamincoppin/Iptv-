@@ -750,7 +750,8 @@ public class MainActivity extends Activity {
                             height > 0 ? Math.round(height * d) : FrameLayout.LayoutParams.MATCH_PARENT, android.view.Gravity.TOP);
                     lp.topMargin = height > 0 ? Math.round(top * d) : 0;
                     videoBox.setLayoutParams(lp);
-                    player.refreshLayout();
+                    videoBox.setClipChildren(true);
+                    player.setBandWidth(height > 0 ? root.getWidth() : 0);
                 }
             });
         }

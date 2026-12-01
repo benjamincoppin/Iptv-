@@ -331,6 +331,8 @@
     src.then(function (ep) {
       if (!el || playing !== s) return;
       var nn = API.nowNext(ep, at);
+      // guide without the earlier programmes: show the current one rather than nothing
+      if (!nn.now && lag > 30000) { nn = API.nowNext(ep); at = Date.now(); lag = 0; }
       ib.querySelector('.tm').textContent = nn.now ? U.hm(nn.now.start) + ' – ' + U.hm(nn.now.end) : U.hm(new Date(at));
       ib.querySelector('.now').textContent = nn.now ? nn.now.title : 'Programme non disponible';
       var span = nn.now ? nn.now.end - nn.now.start : 0;

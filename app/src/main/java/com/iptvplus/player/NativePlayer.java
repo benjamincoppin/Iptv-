@@ -75,6 +75,20 @@ public class NativePlayer {
         });
     }
 
+    /**
+     * Video band at the top of a phone held upright. LibVLC's sizing helper swaps width and height
+     * when a wide area is shown on a portrait screen, which shrank the picture; the video view is
+     * therefore made slightly taller than wide and centred in the band (the band clips it), so the
+     * picture fills the whole width. 0 restores the normal full-size view.
+     */
+    public void setBandWidth(int widthPx) {
+        FrameLayout.LayoutParams lp = widthPx > 0
+                ? new FrameLayout.LayoutParams(widthPx, widthPx + 2, android.view.Gravity.CENTER)
+                : new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT);
+        layout.setLayoutParams(lp);
+        refreshLayout();
+    }
+
     /** Re-fits the picture to the current screen size (after a rotation, a resize, a return to the app). */
     public void refreshLayout() {
         Runnable fit = new Runnable() {
