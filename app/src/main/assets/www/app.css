@@ -379,9 +379,18 @@ body.kbd .skipbtn.f.focused{box-shadow:0 0 0 3px var(--accent);transform:scale(1
 .pl.idle .skipbtn{opacity:1}
 
 /* player controls on narrow screens (phone in portrait) */
-.pl .ctrls{flex-wrap:wrap}
-@media (max-width:720px){
+.pl .ctrls{flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;overflow-y:visible;scrollbar-width:none;padding:6px 4px}
+.pl .ctrls::-webkit-scrollbar{display:none}
+.pl .ctrls::before,.pl .ctrls::after{content:'';flex:1 0 0}
+.pl .ctrls>*{flex:none}
+@media (max-width:1100px){
   .pl .ctrls{gap:8px}
+  .pl .cb{width:46px;height:46px}
+  .pl .cb.big{width:58px;height:58px}
+  .pl .cb.txt{padding:0 13px;font-size:12px}
+}
+@media (max-width:720px){
+  .pl .ctrls{gap:6px}
   .pl .cb{width:44px;height:44px}
   .pl .cb.big{width:56px;height:56px}
   .pl .cb.txt{padding:0 12px;font-size:12px}

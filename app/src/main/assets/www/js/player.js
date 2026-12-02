@@ -102,7 +102,7 @@
           '<button class="f cb txt" data-a="subs">Sous-titres</button>' +
           '<button class="f cb txt" data-a="aspect">Image</button>' +
           (o.next ? '<button class="f cb txt" data-a="next">' + I.next + ' Suivant</button>' : '') +
-          '<button class="f cb txt" data-a="ext">Lecteur externe</button>' +
+          '<button class="f cb txt" data-a="ext">' + (document.body.classList.contains('tv') ? 'Lecteur externe' : 'Externe') + '</button>' +
         '</div></div>';
     U.$$('[data-a]', el).forEach(function (b) { b.addEventListener('click', function (e) { action(b.dataset.a, e); }); });
     // drag the cursor along the bar (phone / mouse)

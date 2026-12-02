@@ -148,7 +148,7 @@
   function progressInfo(r, p) {
     var now = Date.now();
     if (!p) return null;
-    if (p.mode === 'replay') {
+    if (p.mode === 'replay' || p.mode === 'vod') {
       var speed = p.speed > 0 ? size(p.speed) + '/s' : '';
       if (p.total > 0) {
         var pct = Math.min(100, Math.floor(p.written * 100 / p.total));
