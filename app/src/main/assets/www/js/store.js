@@ -72,7 +72,7 @@
     list: function () {
       var m = Store.all(), out = [];
       Object.keys(m).forEach(function (k) {
-        if (k.indexOf('p:') === 0 && !m[k].hidden) out.push({ id: k.slice(2), name: m[k].name, color: m[k].color, created: m[k].created || 0 });
+        if (k.indexOf('p:') === 0 && !m[k].hidden) out.push({ id: k.slice(2), name: m[k].name, color: m[k].color, created: m[k].created || 0, kids: !!m[k].kids });
       });
       if (!out.length) {
         var p = { type: 'profile', name: 'Moi', color: COLORS[0], created: 1, ts: Date.now() };
@@ -98,6 +98,13 @@
       if (name) p.name = name; if (color) p.color = color; p.ts = Date.now();
       Store.set(m); Store.changed(true);
     },
+    // Children's profile: home page limited to children's programmes, adult categories hidden
+    setKids: function (id, on) {
+      var m = Store.all(), p = m['p:' + id]; if (!p) return;
+      p.kids = !!on; p.ts = Date.now();
+      Store.set(m); Store.changed(true);
+    },
+    isKids: function () { var c = this.current(); return !!(c && c.kids); },
     remove: function (id) {
       var m = Store.all(), p = m['p:' + id]; if (!p) return;
       p.hidden = true; p.ts = Date.now();
@@ -237,14 +244,24 @@
         if (ia < 0) ia = 1e6 + cats.indexOf(a); if (ib < 0) ib = 1e6 + cats.indexOf(b);
         return ia - ib;
       });
+      var kidsOff = this.kidsHidden(kind), re = this.ADULT, kids = window.Profiles && Profiles.isKids();
+      if (kids) list = list.filter(function (x) { return !re.test(x.category_name || '') && kidsOff.indexOf(String(x.category_id)) < 0; });
       return keepHidden ? list : list.filter(function (x) { return hidden.indexOf(String(x.category_id)) < 0; });
     },
     // Items whose category is not hidden
     filterItems: function (kind, items) {
-      var hidden = this.conf(kind).hidden || [];
+      var hidden = (this.conf(kind).hidden || []).concat(this.kidsHidden(kind));
       if (!hidden.length) return items;
       return items.filter(function (x) { return hidden.indexOf(String(x.category_id)) < 0; });
-    }
+    },
+    // Adult categories, hidden on children's profiles (filled when the category lists are loaded)
+    ADULT: /adult|xxx|porn|\+ ?18|18 ?\+|-18|charme|[ée]rotique|erotic|for adults/i,
+    adultIds: { live: [], vod: [], series: [] },
+    noteCategories: function (kind, cats) {
+      var re = this.ADULT;
+      this.adultIds[kind] = (cats || []).filter(function (c) { return re.test(c.category_name || ''); }).map(function (c) { return String(c.category_id); });
+    },
+    kidsHidden: function (kind) { return window.Profiles && Profiles.isKids() ? (this.adultIds[kind] || []) : []; }
   };
 
   // ---------- migration from the single-account versions (≤ 1.1.16) ----------

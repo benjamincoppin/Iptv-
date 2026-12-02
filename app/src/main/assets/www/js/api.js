@@ -236,7 +236,10 @@
   API.guideFor = xmltvList;
 
   API.categories = function (kind) { // kind: live | vod | series
-    return cached('cat_' + kind, 'get_' + kind + '_categories');
+    return cached('cat_' + kind, 'get_' + kind + '_categories').then(function (l) {
+      if (window.Cats && Cats.noteCategories) Cats.noteCategories(kind, l);
+      return l;
+    });
   };
   API.liveStreams = function () {
     return cached('live', 'get_live_streams').then(function (list) {

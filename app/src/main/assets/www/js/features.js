@@ -22,7 +22,7 @@
         '<div class="who-grid nav-group">' +
           list.map(function (p) {
             return '<button class="f who-p' + (p.id === cur.id && manage ? ' cur' : '') + '" data-p="' + U.esc(p.id) + '" data-key="prof' + U.esc(p.id) + '">' + avatar(p, 96) +
-              '<span class="who-n">' + U.esc(p.name) + '</span>' + (manage ? '<span class="who-e">Modifier</span>' : '') + '</button>';
+              '<span class="who-n">' + U.esc(p.name) + '</span>' + (p.kids ? '<span class="who-k">Enfant</span>' : '') + (manage ? '<span class="who-e">Modifier</span>' : '') + '</button>';
           }).join('') +
           (list.length < 8 ? '<button class="f who-p" data-add="1" data-key="profadd"><span class="avatar add" style="width:96px;height:96px">+</span><span class="who-n">Ajouter</span></button>' : '') +
         '</div>' +
@@ -37,10 +37,16 @@
           Modal.choose(p.name, [
             { label: 'Renommer', value: 'name' },
             { label: 'Changer la couleur', value: 'color' },
+            { label: p.kids ? 'Profil Enfant : activé (désactiver)' : 'Profil Enfant : désactivé (activer)', value: 'kids' },
             { label: 'Supprimer ce profil', value: 'del' }
           ], function (v) {
             setTimeout(function () {
               if (v === 'name') Modal.prompt('Nom du profil', 'Prénom ou surnom affiché sur l\'écran « Qui regarde ? ».', p.name, function (n) { if (n.trim()) { Profiles.update(id, n.trim()); draw(); refocus('prof' + id); } });
+              else if (v === 'kids') {
+                Profiles.setKids(id, !p.kids);
+                U.toast(!p.kids ? 'Profil Enfant activé : accueil réservé aux programmes jeunesse, catégories adultes masquées' : 'Profil Enfant désactivé');
+                draw(); refocus('prof' + id);
+              }
               else if (v === 'color') chooseColor(p.color, function (c) { Profiles.update(id, null, c); draw(); refocus('prof' + id); });
               else if (v === 'del') {
                 if (Profiles.list().length <= 1) { U.toast('Il faut garder au moins un profil'); return; }

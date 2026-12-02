@@ -27,6 +27,25 @@
       '<div class="thumb"><span class="ph">' + U.esc(U.initials(c.name)) + '</span>' + (c.icon ? U.img(c.icon, 'logo-img') : '') + '</div>' +
       '<div class="lbl">' + U.esc((c.num ? c.num + ' · ' : '') + c.name) + '</div></button>';
   }
+  // Channel with the programme on air now (filled in after the page is drawn)
+  function nowCard(c) {
+    return '<button class="f card chan nowcard" data-go="live:' + c.stream_id + '" data-key="n' + c.stream_id + '" data-ch="' + c.stream_id + '">' +
+      '<div class="thumb"><span class="ph">' + U.esc(U.initials(U.cleanName(c.name))) + '</span>' + (c.stream_icon ? U.img(c.stream_icon, 'logo-img') : '') + '</div>' +
+      '<div class="bar"><i style="width:0"></i></div>' +
+      '<div class="lbl">' + U.esc(U.cleanName(c.name)) + '</div><div class="sub">…</div></button>';
+  }
+  function fillNow(page) {
+    U.$$('.nowcard', page).forEach(function (b) {
+      API.epgQueued(b.dataset.ch, 2).then(function (ep) {
+        if (!b.isConnected) return;
+        var nn = API.nowNext(ep), sub = U.$('.sub', b), bar = U.$('.bar i', b);
+        if (nn.now) {
+          sub.textContent = nn.now.title;
+          bar.style.width = Math.max(0, Math.min(100, (Date.now() - nn.now.start) / (nn.now.end - nn.now.start) * 100)) + '%';
+        } else { sub.textContent = 'En direct'; }
+      });
+    });
+  }
   function resumeCard(h) {
     var pct = h.dur ? Math.round(h.pos / h.dur * 100) : 0;
     var go = h.type === 'movie' ? 'movie:' + h.id : 'serie:' + h.seriesId;
@@ -103,8 +122,16 @@
   // ---------- HOME (style Cinéma) ----------
   V.home = function (page) {
     page.innerHTML = '<div class="spinner" style="margin-top:160px"></div>';
-    return Promise.all([API.vodStreams().catch(function () { return []; }), API.seriesList().catch(function () { return []; })]).then(function (r) {
-      var vod = Cats.filterItems('vod', r[0]).slice().sort(byAdded), ser = Cats.filterItems('series', r[1]).slice().sort(byModified);
+    return Taste.load().then(function (d) {
+      var kids = Profiles.isKids();
+      if (kids) {
+        // children's profile: only children's programmes on the home page
+        d.vod = d.vod.filter(function (m) { return Taste.isKidsItem(m, d.vodCatName[String(m.category_id)]); });
+        d.ser = d.ser.filter(function (x) { return Taste.isKidsItem(x, d.serCatName[String(x.category_id)]); });
+      }
+      var vod = d.vod.slice().sort(byAdded), ser = d.ser.slice().sort(byModified);
+      var fy = {};
+      try { fy = Taste.compute(d); } catch (e) { fy = {}; }
       // Carousel: 5 newest movies + 5 newest series, alternating
       var mv5 = vod.filter(function (m) { return m.stream_icon; }).slice(0, 5);
       var se5 = ser.filter(function (s) { return s.cover; }).slice(0, 5);
@@ -126,7 +153,15 @@
       }
       var resume = Hist.resumeList();
       html += '<div id="resume-sec">' + (resume.length ? rail('Reprendre la lecture', resume.map(resumeCard).join('')) : '') + '</div>';
+      function posters(kind, l) { return l.map(function (x) { return posterHtml(kind, x); }).join(''); }
+      if (fy.moviesForYou && fy.moviesForYou.length >= 4) html += rail('Pour toi · Films', posters('movie', fy.moviesForYou));
+      if (fy.seriesForYou && fy.seriesForYou.length >= 4) html += rail('Pour toi · Séries', posters('series', fy.seriesForYou));
+      if (fy.channels && fy.channels.length >= 3) html += rail('En ce moment sur tes chaînes', fy.channels.map(nowCard).join(''));
       html += '<div id="reco-sec"></div>';
+      if (fy.movieGenre) html += rail(fy.movieGenre.label, posters('movie', fy.movieGenre.items));
+      if (fy.seriesGenre) html += rail(fy.seriesGenre.label, posters('series', fy.seriesGenre.items));
+      if (fy.newMovies && fy.newMovies.length >= 5) html += rail('Nouveaux films pour toi', posters('movie', fy.newMovies));
+      if (fy.newSeries && fy.newSeries.length >= 5) html += rail('Nouvelles séries pour toi', posters('series', fy.newSeries));
       var favCh = Fav.list('live'), recCh = Hist.recentLive();
       if (favCh.length) html += rail('Chaînes favorites', favCh.slice(0, 30).map(chanCard).join(''));
       else if (recCh.length) html += rail('Chaînes récentes', recCh.slice(0, 20).map(chanCard).join(''));
@@ -139,8 +174,9 @@
       page.innerHTML = html;
       V.bindGo(page);
       if (slides.length) V.heroCarousel(page, slides);
+      fillNow(page);
       bindResume(page);
-      V.recommendations(vod, ser).then(function (rows) {
+      (kids ? Promise.resolve([]) : V.recommendations(vod, ser)).then(function (rows) {
         var sec = U.$('#reco-sec', page);
         if (!sec || !sec.isConnected || !rows.length) return;
         sec.innerHTML = rows.map(function (r) {
@@ -412,7 +448,7 @@
     Player.start({
       kind: 'movie', url: local || API.movieUrl(id, m.container_extension), title: U.cleanName(m.name), sub: m._sub || '',
       startMs: start,
-      hist: { type: 'movie', id: id, name: U.cleanName(m.name), img: m._backdrop || m.stream_icon, ext: m.container_extension }
+      hist: { type: 'movie', id: id, name: U.cleanName(m.name), img: m._backdrop || m.stream_icon, ext: m.container_extension, cat: m.category_id, genre: m.genre || '' }
     });
   };
 
@@ -425,7 +461,8 @@
         stream_id: params.id, name: md.name || base.name || info.name || 'Film',
         container_extension: md.container_extension || base.container_extension || 'mp4',
         stream_icon: info.movie_image || info.cover_big || base.stream_icon,
-        rating: info.rating || base.rating
+        rating: info.rating || base.rating,
+        category_id: base.category_id, genre: info.genre || ''
       };
       m._backdrop = (info.backdrop_path && info.backdrop_path[0]) || m.stream_icon;
       var year = U.year(info.releasedate || info.release_date || base.year || m.name);
@@ -529,7 +566,7 @@
           kind: 'episode', url: local || API.episodeUrl(e.id, e.container_extension),
           title: name, sub: 'S' + item.s + ' · É' + e.episode_num + (e.title ? ' · ' + epTitle(e) : ''),
           startMs: start,
-          hist: { type: 'episode', id: e.id, name: epTitle(e), img: U.imgUrl(ei.movie_image) || U.imgUrl(ei.cover_big) || (seasonImg[String(item.s)] || []).map(U.imgUrl).filter(Boolean)[0] || U.imgUrl(backdrop) || U.imgUrl(cover), ext: e.container_extension, seriesId: sid, seriesName: name, season: item.s, ep: e.episode_num },
+          hist: { type: 'episode', id: e.id, name: epTitle(e), img: U.imgUrl(ei.movie_image) || U.imgUrl(ei.cover_big) || (seasonImg[String(item.s)] || []).map(U.imgUrl).filter(Boolean)[0] || U.imgUrl(backdrop) || U.imgUrl(cover), ext: e.container_extension, seriesId: sid, seriesName: name, season: item.s, ep: e.episode_num, cat: base.category_id, genre: info.genre || base.genre || '' },
           next: flat[idx + 1] ? function () { var o = epOpts(flat[idx + 1]); o.startMs = 0; return o; } : null
         };
       }

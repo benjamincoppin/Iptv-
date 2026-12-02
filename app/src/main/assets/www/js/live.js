@@ -254,6 +254,7 @@
     var m = el.querySelector('.lvmsg'); if (m) m.remove();
     el.querySelector('.panel ~ .loading').style.display = '';
     Hist.pushLive(chanObj(s));
+    if (window.Taste) Taste.liveWatch(chanObj(s), function () { return L.open && playing === s; });
     startStream(API.liveFormat());
     updateInfo();
     updateTs();
