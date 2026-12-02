@@ -166,6 +166,36 @@
     return function () { var a = arguments, s = this; clearTimeout(t); t = setTimeout(function () { fn.apply(s, a); }, ms); };
   };
 
+  /**
+   * Drag along a progress bar with a finger or the mouse. onMove(fraction) while dragging,
+   * onEnd(fraction) when released. Returns true from onStart to refuse the drag.
+   */
+  U.dragBar = function (bar, h) {
+    var active = false;
+    function frac(e) { var r = bar.getBoundingClientRect(); return r.width ? Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) : 0; }
+    bar.style.touchAction = 'none';
+    bar.addEventListener('pointerdown', function (e) {
+      if (h.onStart && h.onStart() === false) return;
+      active = true;
+      try { bar.setPointerCapture(e.pointerId); } catch (x) { }
+      bar.classList.add('dragging');
+      e.preventDefault(); e.stopPropagation();
+      if (h.onMove) h.onMove(frac(e));
+    });
+    bar.addEventListener('pointermove', function (e) { if (active && h.onMove) { e.preventDefault(); h.onMove(frac(e)); } });
+    function end(e, cancel) {
+      if (!active) return;
+      active = false;
+      bar.classList.remove('dragging');
+      bar.dataset.dragEnd = String(Date.now());
+      if (!cancel && h.onEnd) h.onEnd(frac(e));
+      else if (cancel && h.onCancel) h.onCancel();
+    }
+    bar.addEventListener('pointerup', function (e) { e.stopPropagation(); end(e, false); });
+    bar.addEventListener('pointercancel', function (e) { end(e, true); });
+    bar.addEventListener('click', function (e) { e.stopPropagation(); });
+  };
+
   U.sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
 
   window.U = U;

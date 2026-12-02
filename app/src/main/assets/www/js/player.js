@@ -105,6 +105,12 @@
           '<button class="f cb txt" data-a="ext">Lecteur externe</button>' +
         '</div></div>';
     U.$$('[data-a]', el).forEach(function (b) { b.addEventListener('click', function (e) { action(b.dataset.a, e); }); });
+    // drag the cursor along the bar (phone / mouse)
+    U.dragBar(U.$('.track', el), {
+      onStart: function () { readState(); if (!state.dur) return false; showControls(); },
+      onMove: function (f) { seekTarget = Math.round(f * state.dur); showControls(); updateUi(); },
+      onEnd: function (f) { seekTarget = Math.max(0, Math.min(state.dur - 2000, Math.round(f * state.dur))); commitSeek(); updateUi(); }
+    });
     Nav.focus(U.$('[data-a="toggle"]', el), { noScroll: true });
   }
 
@@ -119,7 +125,7 @@
     else if (a === 'audio') audioMenu();
     else if (a === 'aspect') Aspect.choose('vod');
     else if (a === 'subs') subsMenu();
-    else if (a === 'track' && e && e.clientX) {
+    else if (a === 'track' && e && e.clientX && Date.now() - (+e.currentTarget.dataset.dragEnd || 0) > 600) {
       var r = e.currentTarget.getBoundingClientRect();
       if (state.dur > 0) { seekTarget = Math.round((e.clientX - r.left) / r.width * state.dur); commitSeek(); }
     }

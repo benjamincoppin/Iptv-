@@ -505,3 +505,14 @@ body.kbd .recs .rrow.f.focused{box-shadow:0 0 0 3px var(--text);background:var(-
 .lv.portrait .lvnav button{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;color:var(--muted);flex:1;min-width:0;padding:6px 0}
 .lv.portrait .lvnav button.active{color:var(--accent)}
 .lv.portrait .lvnav svg{width:22px;height:22px}
+
+/* ---------- barres de progression déplaçables (doigt / souris) ---------- */
+.pl .track::before{content:'';position:absolute;left:0;right:0;top:-16px;bottom:-16px}
+.pl .track.dragging b{display:block}
+.pl .track.dragging{height:8px}
+.lv .infobar .pb{cursor:pointer;overflow:visible}
+.lv .infobar .pb::before{content:'';position:absolute;left:0;right:0;top:-16px;bottom:-16px}
+.lv .infobar .pb .pbtip{display:none;position:absolute;bottom:14px;transform:translateX(-50%);background:#fff;color:#111;font-size:12px;font-weight:700;padding:3px 8px;border-radius:6px;white-space:nowrap}
+.lv .infobar .pb.dragging .pbtip{display:block}
+.lv .infobar .pb.dragging{height:8px}
+.lv .infobar .pb.dragging i::after{content:'';position:absolute;right:-8px;top:50%;width:16px;height:16px;margin-top:-8px;border-radius:50%;background:#fff}

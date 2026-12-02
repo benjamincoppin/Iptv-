@@ -131,6 +131,7 @@
       togglePanel();
     });
     if (isPhone()) onResize();
+    bindDrag();
     el.querySelector('.tsctl').addEventListener('click', function (e) {
       var b = e.target.closest('[data-ts]'); if (!b) return;
       var a = b.dataset.ts;
@@ -335,7 +336,9 @@
       if (!nn.now && lag > 30000) { nn = API.nowNext(ep); at = Date.now(); lag = 0; }
       ib.querySelector('.tm').textContent = nn.now ? U.hm(nn.now.start) + ' – ' + U.hm(nn.now.end) : U.hm(new Date(at));
       ib.querySelector('.now').textContent = nn.now ? nn.now.title : 'Programme non disponible';
+      shownProg = nn.now || null;
       var span = nn.now ? nn.now.end - nn.now.start : 0;
+      if (dragging) return;
       var pct = span > 0 ? Math.max(0, Math.min(100, (at - nn.now.start) / span * 100)) : 0;
       // lighter part = what is already aired (up to the live point) when watching behind live
       var livePct = span > 0 && lag > 30000 ? Math.max(0, Math.min(100, (Date.now() - nn.now.start) / span * 100)) : 0;
@@ -347,6 +350,42 @@
   }
 
   // ---------- pause / rewind ----------
+  // ---------- dragging the programme bar (phone): move back / forward in the programme ----------
+  var shownProg = null, dragging = false;
+  function bindDrag() {
+    var pb = el.querySelector('.infobar .pb');
+    if (!pb) return;
+    var tip = document.createElement('span'); tip.className = 'pbtip'; pb.appendChild(tip);
+    function timeAt(f) {
+      var p = shownProg, now = Date.now();
+      return Math.min(now, p.start + f * (p.end - p.start));
+    }
+    U.dragBar(pb, {
+      onStart: function () {
+        if (!playing || !shownProg) return false;
+        if (!canRewind()) { U.toast('Cette chaîne n\'a pas de replay : seule la pause est possible'); return false; }
+        dragging = true;
+        el.classList.remove('noinfo');
+        clearTimeout(infoTimer);
+      },
+      onMove: function (f) {
+        var t = timeAt(f), p = shownProg;
+        pb.querySelector('i').style.width = Math.max(0, Math.min(100, (t - p.start) / (p.end - p.start) * 100)) + '%';
+        tip.textContent = Date.now() - t < 45000 ? 'Direct' : U.hm(t);
+        tip.style.left = (f * 100) + '%';
+      },
+      onEnd: function (f) {
+        dragging = false;
+        var t = timeAt(f);
+        if (Date.now() - t < 45000) goLive(true);
+        else if (Date.now() - t > maxBehind()) U.toast('Limite du replay atteinte');
+        else playServerAt(t);
+        flashInfo();
+      },
+      onCancel: function () { dragging = false; updateInfo(); }
+    });
+  }
+
   function behind() {
     if (!shift) return 0;
     return shift.offset + (shift.paused ? Date.now() - shift.pausedAt : 0);
