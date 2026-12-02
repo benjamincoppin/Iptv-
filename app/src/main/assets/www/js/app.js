@@ -331,6 +331,25 @@
   document.body.classList.toggle('tv', tv);
   if (tv) document.body.classList.add('kbd');
 
+  // ---------- launch screen: ~2.5 s, longer only while the first page is still loading ----------
+  (function splash() {
+    var sp = document.getElementById('splash');
+    if (!sp) return;
+    try { var v = Native.version(); if (v) document.getElementById('sp-ver').textContent = 'Version ' + v; } catch (e) { }
+    var t0 = Date.now();
+    function block(e) { if (sp.parentNode && !sp.classList.contains('out')) { e.stopPropagation(); e.preventDefault(); } }
+    document.addEventListener('keydown', block, true);
+    function ready() {
+      var page = document.getElementById('page');
+      return !page || !page.querySelector('.spinner') || Date.now() - t0 > 8000;
+    }
+    (function wait() {
+      if (Date.now() - t0 < 2500 || !ready()) { setTimeout(wait, 150); return; }
+      sp.classList.add('out');
+      setTimeout(function () { document.removeEventListener('keydown', block, true); if (sp.parentNode) sp.parentNode.removeChild(sp); }, 500);
+    })();
+  })();
+
   setTimeout(function () {
     var crash = '';
     try { crash = Native.lastCrash(); } catch (e) { }
