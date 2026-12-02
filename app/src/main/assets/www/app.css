@@ -534,3 +534,12 @@ body.kbd .recs .rrow.f.focused{box-shadow:0 0 0 3px var(--text);background:var(-
 @keyframes spFade{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:scale(1)}}
 @keyframes spPlus{0%{opacity:0;transform:translateY(-14px) scale(.6)}60%{opacity:1;transform:translateY(2px) scale(1.12)}100%{opacity:1;transform:none}}
 @keyframes spBar{from{width:0}to{width:100%}}
+
+/* ---------- tuto TMDB ---------- */
+.modal ol.tuto{margin:0 0 14px;padding:0;list-style:none;counter-reset:t;max-height:46vh;overflow-y:auto}
+.modal ol.tuto li{counter-increment:t;position:relative;padding:0 0 12px 38px;font-size:13px;line-height:1.5;color:var(--soft)}
+.modal ol.tuto li::before{content:counter(t);position:absolute;left:0;top:0;width:26px;height:26px;border-radius:13px;background:var(--accent);color:#111;font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center}
+.modal ol.tuto .tt{display:block;color:var(--text);font-size:14px;margin-bottom:2px}
+.linkbtn{background:none;border:0;color:var(--accent);font:inherit;font-size:12px;text-decoration:underline;cursor:pointer;padding:0 4px}
+body.kbd .linkbtn.f.focused{outline:2px solid var(--text);border-radius:4px}
+body.tv .modal ol.tuto{max-height:none;columns:2;column-gap:28px}body.tv .modal.mform{max-width:860px}body.tv .modal ol.tuto li{break-inside:avoid}

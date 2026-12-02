@@ -332,6 +332,44 @@
   window.Update = Update;
 
   // ---------- settings ----------
+  // ---------- TMDB: tutorial + key entry ----------
+  V.tmdbKeyPrompt = function (done) {
+    Modal.prompt('Clé API TMDB', 'Colle ta « Clé d\'API » (32 caractères) ou ton « Jeton d\'accès en lecture ». Laisse vide pour la retirer.', TMDB.key(), function (val) {
+      TMDB.setKey(val);
+      if (!TMDB.enabled()) { U.toast('Clé TMDB retirée'); if (done) done(); return; }
+      U.toast('Vérification de la clé…');
+      TMDB.check().then(function (ok) { U.toast(ok ? '✓ Clé TMDB valide : images, bandes-annonces et recommandations activées' : 'Clé TMDB refusée : vérifie qu\'elle est complète et sans espace'); });
+      if (done) done();
+    });
+  };
+  V.tmdbHelp = function (done, login) {
+    var on = !login && TMDB.enabled();
+    var steps = [
+      ['Crée un compte gratuit', 'Sur un ordinateur (le site TMDB est peu pratique sur téléphone), va sur <b>themoviedb.org</b>, crée un compte et confirme ton adresse e-mail.'],
+      ['Ouvre la page API', 'Clique sur ton avatar en haut à droite → <b>Paramètres</b> → <b>API</b> dans le menu de gauche. Ou va directement sur <b>themoviedb.org/settings/api</b>.'],
+      ['Demande une clé', 'Sous « Demander une clé d\'API », clique sur le lien, choisis <b>Developer</b> (gratuit pour un usage personnel) puis accepte les conditions.'],
+      ['Remplis le formulaire', 'Type d\'utilisation : <b>Personnel</b>. Nom de l\'application : <b>IPTV+</b>. URL : n\'importe laquelle (par exemple <b>http://localhost</b>). Ajoute une courte description. La clé est donnée tout de suite.'],
+      ['Copie ta clé', 'De retour sur la page API, copie la <b>Clé d\'API</b> (32 lettres et chiffres). Le « Jeton d\'accès en lecture », plus long, fonctionne aussi.'],
+      ['Colle-la dans l\'appli', (login ? 'Colle-la dans le champ « Clé API TMDB » de cette page.' : 'Appuie sur « Saisir ma clé » ci-dessous.') + ' <b>Astuce :</b> saisis-la sur ton téléphone (copier-coller), elle arrive automatiquement sur la TV grâce à la synchronisation.']
+    ];
+    Modal.form('Activer TMDB',
+      '<p class="muted" style="font-size:13px;line-height:1.55;margin:0 0 12px">TMDB est une base de données gratuite sur les films et séries. Avec ta clé, l\'appli affiche les <b>images de chaque épisode</b>, les <b>bandes-annonces</b> et les recommandations <b>« Parce que tu as regardé… »</b>. ' +
+      (on ? '<span style="color:#7bd88f">✓ Une clé est déjà configurée.</span>' : 'Chaque utilisateur utilise sa propre clé.') + '</p>' +
+      '<ol class="tuto">' + steps.map(function (st) { return '<li><b class="tt">' + st[0] + '</b><span>' + st[1] + '</span></li>'; }).join('') + '</ol>',
+      null,
+      [{ label: login ? 'J\'ai ma clé' : on ? 'Changer ma clé' : 'Saisir ma clé', value: 'key', primary: true }]
+        .concat(Native.openUrl && !document.body.classList.contains('tv') ? [{ label: 'Ouvrir le site TMDB', value: 'site' }] : [])
+        .concat(on ? [{ label: 'Tester la clé', value: 'test' }] : [])
+        .concat([{ label: 'Fermer', value: 'close' }]),
+      function (v) {
+        if (v === 'key' && login) { if (done) setTimeout(done, 80); }
+        else if (v === 'key') setTimeout(function () { V.tmdbKeyPrompt(done); }, 0);
+        else if (v === 'site') { if (!Native.openUrl('https://www.themoviedb.org/settings/api')) U.toast('Ouvre themoviedb.org/settings/api dans ton navigateur'); }
+        else if (v === 'test') { U.toast('Vérification de la clé…'); TMDB.check().then(function (ok) { U.toast(ok ? '✓ Clé TMDB valide' : 'Clé TMDB refusée : vérifie-la'); }); }
+        if (done && v === 'close') done();
+      });
+  };
+
   V.settings = function (page) {
     var s = Settings.all(), inf = API.info && API.info.user_info || {};
     var exp = inf.exp_date ? new Date(+inf.exp_date * 1000) : null;
@@ -371,7 +409,7 @@
       row('introSkip', 'Bouton « Passer l\'intro »', 'Durée sautée au début des épisodes', s.introSkip ? s.introSkip + ' s' : 'Désactivé') +
       row('autoNext', 'Épisode suivant automatique', 'Enchaîne les épisodes d\'une série', s.autoNext ? 'Oui' : 'Non') +
       head('Contenu') +
-      row('tmdb', 'Clé API TMDB', TMDB.enabled() ? 'Images, bandes-annonces et recommandations activées' : 'Facultatif : clé gratuite sur themoviedb.org → Paramètres → API', TMDB.enabled() ? 'Configurée' : 'Non configurée') +
+      row('tmdb', 'Clé API TMDB', TMDB.enabled() ? 'Images, bandes-annonces et recommandations activées · tuto et test de la clé' : 'Facultatif · appuie ici pour le tuto pas à pas (clé gratuite)', TMDB.enabled() ? 'Configurée' : 'Non configurée') +
       row('reload', 'Recharger les listes', 'Récupère les nouvelles chaînes, films et séries (automatique toutes les 12 h)', '') +
       row('clearHist', 'Effacer l\'historique de ce profil', 'Vide « Reprendre la lecture » et les chaînes récentes', '') +
       (window.Recordings && Recordings.supported() ? head('Enregistrements') +
@@ -403,12 +441,7 @@
         else if (k === 'audioLang') pick('Langue préférée', Object.keys(Player.LANGS).map(function (c) { return { label: Player.LANGS[c].name, value: c }; }).concat([{ label: 'Version originale (ne rien changer)', value: 'orig' }]), 'audioLang');
         else if (k === 'introSkip') pick('Passer l\'intro', [{ label: 'Désactivé', value: 0 }, { label: '60 secondes', value: 60 }, { label: '85 secondes', value: 85 }, { label: '90 secondes', value: 90 }, { label: '120 secondes', value: 120 }], 'introSkip');
         else if (k === 'autoNext') { Settings.set('autoNext', !Settings.get('autoNext')); App.refresh(); }
-        else if (k === 'tmdb') Modal.prompt('Clé API TMDB', 'Colle ta clé API TMDB personnelle (gratuite sur themoviedb.org → Paramètres → API). Laisse vide pour la retirer.', TMDB.key(), function (val) {
-          TMDB.setKey(val);
-          if (!TMDB.enabled()) { U.toast('Clé TMDB retirée'); App.refresh(); return; }
-          TMDB.check().then(function (ok) { U.toast(ok ? 'Clé TMDB valide' : 'Clé TMDB refusée, vérifie-la'); });
-          App.refresh();
-        });
+        else if (k === 'tmdb') V.tmdbHelp(function () { App.refresh(); });
         else if (k === 'reload') { U.toast('Rechargement des listes…'); API.reloadCatalog().then(function () { U.toast('Listes rechargées'); }); }
         else if (k === 'recordings') App.go('recordings');
         else if (k === 'downloads') App.go('downloads');

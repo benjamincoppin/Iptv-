@@ -85,7 +85,7 @@
         '<label class="field"><span>Adresse du serveur</span><input class="f" id="lg-s" type="url" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="http://exemple.com:8080" value="' + U.esc(a.server || '') + '"></label>' +
         '<label class="field"><span>Nom d\'utilisateur</span><input class="f" id="lg-u" type="text" autocapitalize="off" autocomplete="off" spellcheck="false" value="' + U.esc(a.user || '') + '"></label>' +
         '<label class="field"><span>Mot de passe</span><input class="f" id="lg-p" type="password" autocomplete="off" data-submit="1" value=""></label>' +
-        '<label class="field"><span>Clé API TMDB <span class="muted">(facultatif, pour les images des épisodes)</span></span><input class="f" id="lg-t" type="text" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="Clé gratuite sur themoviedb.org" value="' + U.esc(API.account ? TMDB.key() : '') + '"></label>' +
+        '<label class="field"><span>Clé API TMDB <span class="muted">(facultatif, pour les images des épisodes)</span> <button type="button" class="f linkbtn" id="lg-th">Comment l\'obtenir ?</button></span><input class="f" id="lg-t" type="text" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="Clé gratuite sur themoviedb.org" value="' + U.esc(API.account ? TMDB.key() : '') + '"></label>' +
         '<button class="f btn primary" id="lg-go">' + (adding ? 'Ajouter le compte' : 'Se connecter') + '</button>' +
         (adding ? '<button class="f btn" id="lg-cancel" style="margin-top:10px;width:100%">Annuler</button>' : '') +
         '<div class="err" id="lg-e"></div>' +
@@ -112,6 +112,10 @@
       });
     }
     go.addEventListener('click', submit);
+    U.$('#lg-th', page).addEventListener('click', function (e) {
+      e.preventDefault();
+      V.tmdbHelp(function () { var t = U.$('#lg-t', page); Nav.focus(t); try { t.focus(); } catch (x) { } }, true);
+    });
     var cancel = U.$('#lg-cancel', page);
     if (cancel) cancel.addEventListener('click', function () { App.back(); });
     p.addEventListener('submit-input', submit);
