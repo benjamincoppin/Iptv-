@@ -543,3 +543,11 @@ body.kbd .recs .rrow.f.focused{box-shadow:0 0 0 3px var(--text);background:var(-
 .linkbtn{background:none;border:0;color:var(--accent);font:inherit;font-size:12px;text-decoration:underline;cursor:pointer;padding:0 4px}
 body.kbd .linkbtn.f.focused{outline:2px solid var(--text);border-radius:4px}
 body.tv .modal ol.tuto{max-height:none;columns:2;column-gap:28px}body.tv .modal.mform{max-width:860px}body.tv .modal ol.tuto li{break-inside:avoid}
+.eprow{display:flex;align-items:center;gap:8px}
+.eprow .ep{flex:1;min-width:0}
+.epdl{flex:none;width:48px;height:48px;border-radius:24px;background:var(--card);color:var(--soft);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700}
+.epdl svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.epdl.ok{color:#7bd88f}
+.epdl.ko{color:#ff6b6b;font-size:18px}
+.epdl.busy{color:var(--accent)}
+body.kbd .epdl.f.focused{background:var(--text);color:#111}

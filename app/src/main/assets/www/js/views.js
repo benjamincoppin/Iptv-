@@ -624,9 +624,23 @@
           var tm = tmdbOf(it), plot = ei.plot || (tm && tm.overview) || '';
           var dst = window.Downloads && Downloads.supported() ? Downloads.state('episode', e.id) : null;
           var badge = dst ? '<span class="dlb' + (dst.done ? ' ok' : dst.failed ? ' ko' : '') + '">' + (dst.done ? '✓' : dst.failed ? '!' : '⬇') + '</span>' : '';
-          return '<button class="f ep" data-longpress data-e="' + e.id + '" data-key="e' + e.id + '"><div class="eimg">' + U.imgChain(epImages(it)) + badge + (pct ? '<div class="bar"><i style="width:' + pct + '%"></i></div>' : '') + '</div>' +
+          var epBtn = '<button class="f ep" data-longpress data-e="' + e.id + '" data-key="e' + e.id + '"><div class="eimg">' + U.imgChain(epImages(it)) + badge + (pct ? '<div class="bar"><i style="width:' + pct + '%"></i></div>' : '') + '</div>' +
             '<div style="min-width:0"><div class="et">' + U.esc(e.episode_num + '. ' + epTitle(e)) + '</div><div class="ed">' + U.esc([dur, pct >= 94 ? 'Vu' : pct ? 'En cours' : ''].filter(Boolean).join(' · ')) + (plot ? ' — ' + U.esc(plot) : '') + '</div></div></button>';
+          if (!(window.Downloads && Downloads.supported())) return epBtn;
+          // download button for this episode only
+          return '<div class="eprow">' + epBtn + '<button class="f epdl' + (dst ? (dst.done ? ' ok' : dst.failed ? ' ko' : ' busy') : '') + '" data-dl="' + e.id + '" data-key="d' + e.id + '" aria-label="Télécharger cet épisode">' + epDlLabel(dst) + '</button></div>';
         }).join('') : '<div class="empty">Aucun épisode.</div>';
+        clearTimeout(dlTimer);
+        if (box.querySelector('.epdl.busy')) dlTimer = setTimeout(function () { if (page.isConnected && !Modal.isOpen()) refreshEps(); }, 3000);
+        U.$$('.epdl', box).forEach(function (b) {
+          b.addEventListener('click', function () {
+            var it = flat.find(function (x) { return String(x.e.id) === b.dataset.dl; });
+            if (!it) return;
+            var st = Downloads.state('episode', it.e.id);
+            if (!st) { Downloads.episode(serieObj(), epObj(it)); setTimeout(refreshEps, 500); }
+            else Downloads.menu(st.r, refreshEps, function () { playItem(it); });
+          });
+        });
         U.$$('.ep', box).forEach(function (b) {
           b.addEventListener('click', function () {
             var it = flat.find(function (x) { return String(x.e.id) === b.dataset.e; });
@@ -664,6 +678,16 @@
           var f = focusKey && U.$('[data-key="' + focusKey + '"]', page);
           if (f) Nav.focus(f, { noScroll: true });
         }).catch(function (e) { console.warn(e); });
+      }
+      var dlTimer = null;
+      function epDlLabel(st) {
+        var ic = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>';
+        if (!st) return ic;
+        if (st.done) return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>';
+        if (st.failed) return '!';
+        if (st.r.status === 'queued') return '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>';
+        if (st.r.status === 'paused') return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12"/></svg>';
+        return '<span>' + U.esc(/%/.test(st.label) ? st.label.replace(' ', '') : '…') + '</span>';
       }
       function serieObj() { return { id: sid, name: name, cover: cover }; }
       function epObj(it) {
