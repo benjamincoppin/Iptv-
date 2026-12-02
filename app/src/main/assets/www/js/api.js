@@ -236,11 +236,15 @@
     var m = API._epgIds;
     return m ? m[String(streamId)] : null;
   }
+  // Manual guide correction (minutes) for providers whose EPG times are off
+  function epgShift() { return (+(window.Settings && Settings.get('epgShift')) || 0) * 60000; }
+  API.epgShift = epgShift;
   function xmltvList(streamId) {
     var g = API.xmltv, id = g && epgIdOf(streamId);
     var l = id && g.ch[id];
     if (!l || !l.length) return null;
-    return l.map(function (e) { return { title: e[2] || '', desc: e[3] || '', start: e[0] * 1000, end: e[1] * 1000 }; });
+    var sh = epgShift();
+    return l.map(function (e) { return { title: e[2] || '', desc: e[3] || '', start: e[0] * 1000 + sh, end: e[1] * 1000 + sh }; });
   }
   API.guideFor = xmltvList;
 
@@ -289,7 +293,7 @@
       return l.map(function (e) {
         var st = e.start_timestamp ? e.start_timestamp * 1000 : Date.parse(String(e.start).replace(' ', 'T'));
         var en = e.stop_timestamp ? e.stop_timestamp * 1000 : Date.parse(String(e.end || e.stop).replace(' ', 'T'));
-        return { title: U.b64(e.title), desc: U.b64(e.description), start: st, end: en };
+        return { title: U.b64(e.title), desc: U.b64(e.description), start: st + epgShift(), end: en + epgShift() };
       }).filter(function (e) { return e.end > now - 3 * 3600000; }).sort(function (a, b) { return a.start - b.start; });
     }).catch(function () { return []; });
     API.epgCache[k] = { t: now, p: p };
@@ -332,7 +336,7 @@
       return l.map(function (e) {
         var st = e.start_timestamp ? e.start_timestamp * 1000 : Date.parse(String(e.start).replace(' ', 'T'));
         var en = e.stop_timestamp ? e.stop_timestamp * 1000 : Date.parse(String(e.end || e.stop).replace(' ', 'T'));
-        return { title: U.b64(e.title), desc: U.b64(e.description), start: st, end: en, startStr: e.start || '', archive: String(e.has_archive) === '1' };
+        return { title: U.b64(e.title), desc: U.b64(e.description), start: st + epgShift(), end: en + epgShift(), startStr: e.start || '', archive: String(e.has_archive) === '1' };
       }).sort(function (a, b) { return a.start - b.start; });
     });
     API.cache[k] = p;
@@ -352,6 +356,18 @@
     } catch (e) {
       return d.getFullYear() + '-' + U.pad(d.getMonth() + 1) + '-' + U.pad(d.getDate()) + ':' + U.pad(d.getHours()) + '-' + U.pad(d.getMinutes());
     }
+  };
+  // Replay URL starting `offMs` into the programme (whole minutes), used to seek in a replay
+  API.replayUrlAt = function (streamId, prog, offMs) {
+    var mins = Math.floor(offMs / 60000);
+    if (mins <= 0) return API.replayUrl(streamId, prog);
+    var p = { start: prog.start + mins * 60000, end: prog.end, startStr: '' };
+    var m = prog.startStr && String(prog.startStr).match(/^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)/);
+    if (m) {
+      var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) + mins * 60000);
+      p.startStr = d.getUTCFullYear() + '-' + U.pad(d.getUTCMonth() + 1) + '-' + U.pad(d.getUTCDate()) + ' ' + U.pad(d.getUTCHours()) + ':' + U.pad(d.getUTCMinutes());
+    }
+    return API.replayUrl(streamId, p);
   };
   API.replayUrl = function (streamId, prog) {
     var a = API.account, mins = Math.max(1, Math.round((prog.end - prog.start) / 60000));
@@ -479,7 +495,7 @@
   window.TMDB = TMDB;
 
   // ---------- settings ----------
-  var defaults = { liveFormat: 'auto', player: 'internal', autoNext: true, startLive: false, aspectLive: 'auto', aspectVod: 'auto', syncUrl: '', subSize: 'normal', subColor: 'white', subAuto: true, introSkip: 85, audioLang: 'fr', autoUpdate: true, askProfile: true };
+  var defaults = { liveFormat: 'auto', player: 'internal', autoNext: true, startLive: false, aspectLive: 'auto', aspectVod: 'auto', syncUrl: '', subSize: 'normal', subColor: 'white', subAuto: true, introSkip: 85, audioLang: 'fr', epgShift: 0, autoUpdate: true, askProfile: true };
   window.Settings = {
     all: function () { var s = U.store.get('settings', {}); var o = {}; for (var k in defaults) o[k] = (k in s) ? s[k] : defaults[k]; return o; },
     get: function (k) { return this.all()[k]; },

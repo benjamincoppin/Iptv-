@@ -45,6 +45,10 @@
 
   function readState() {
     try { var s = JSON.parse(Native.state()); state = s; } catch (e) { }
+    // Replay: the server stream is not seekable on every device, so the position is
+    // virtual (offset of the current timeshift URL + player time) over the programme length.
+    var rp = opts && opts.replay;
+    if (rp) { state.raw = state.pos || 0; state.pos = rp.off + (state.pos || 0); state.dur = Math.max(60000, rp.prog.end - rp.prog.start); }
     return state;
   }
 
@@ -150,6 +154,15 @@
   function commitSeek() {
     clearTimeout(seekTimer);
     if (seekTarget == null) return;
+    if (opts.replay) {
+      var rp = opts.replay, t = Math.max(0, seekTarget), mins = Math.floor(t / 60000);
+      rp.off = mins * 60000;
+      opts.url = API.replayUrlAt(rp.streamId, rp.prog, rp.off);
+      Native.play(opts.url, 0);
+      state.pos = rp.off;
+      setTimeout(function () { seekTarget = null; }, 1500);
+      return;
+    }
     Native.seekTo(seekTarget);
     state.pos = seekTarget;
     setTimeout(function () { seekTarget = null; }, 800);
@@ -322,7 +335,7 @@
 
   P.onEvent = function (type, data) {
     if (type === 'prepared') {
-      state.prepared = true; state.buffering = false; if (data.duration) state.dur = data.duration; updateUi();
+      state.prepared = true; state.buffering = false; if (data.duration && !opts.replay) state.dur = data.duration; updateUi();
       if (data.audioProblem) audioWarning(data.audioProblem);
     }
     else if (type === 'buffering') { state.buffering = true; updateUi(); }
@@ -332,7 +345,7 @@
       // one silent retry first: providers often refuse the first request for a moment
       if (!autoRetried && opts && el) {
         autoRetried = true;
-        setTimeout(function () { if (el && opts) Native.play(opts.url, state.pos || opts.startMs || 0); }, 1500);
+        setTimeout(function () { if (el && opts) Native.play(opts.url, (opts.replay ? state.raw : state.pos) || opts.startMs || 0); }, 1500);
         return;
       }
       showError(data);
@@ -405,7 +418,7 @@
     el.appendChild(box); el.classList.remove('idle');
     U.$('.center', el).style.display = 'none';
     explain(box);
-    box.querySelector('[data-m="retry"]').onclick = function () { box.remove(); Native.play(opts.url, state.pos || opts.startMs || 0); };
+    box.querySelector('[data-m="retry"]').onclick = function () { box.remove(); Native.play(opts.url, (opts.replay ? state.raw : state.pos) || opts.startMs || 0); };
     box.querySelector('[data-m="ext"]').onclick = function () { if (!Native.openExternal(opts.url, opts.title)) U.toast('Aucun lecteur externe installé (ex. VLC)'); };
     box.querySelector('[data-m="close"]').onclick = function () { P.close(); };
     Nav.focus(box.querySelector('[data-m="retry"]'));

@@ -479,13 +479,20 @@
     if (b) b.classList.toggle('paused', !!(shift && shift.paused));
   }
 
+  var badgeKey = '', badgeTimer = null;
   function updateBadge() {
     updatePlayBtn();
     var badge = el && el.querySelector('.tsbadge');
     if (!badge) return;
-    if (!shift) { badge.style.display = 'none'; return; }
+    if (!shift) { badge.style.display = 'none'; badgeKey = ''; clearTimeout(badgeTimer); return; }
     var b = behind();
-    badge.style.display = '';
+    var key = (shift.paused ? 'p' : 'd' + Math.round(b / 60000));
+    if (key !== badgeKey) {
+      badgeKey = key;
+      badge.style.display = '';
+      clearTimeout(badgeTimer);
+      badgeTimer = setTimeout(function () { if (badge) badge.style.display = 'none'; }, 5000);
+    }
     badge.innerHTML = (shift.paused ? '❚❚ En pause' : '◀◀ Différé') + (b > 30000 ? ' · −' + U.esc(minsLabel(b)) : '') +
       '<small>' + (canRewind() ? '◀ ▶ : −/+ 1 min · ' : '') + 'OK : panneau (Pause, Direct)</small>';
   }

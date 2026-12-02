@@ -159,6 +159,12 @@
     });
   };
 
+  function epgShiftLabel(v) {
+    if (!v) return 'Aucun';
+    var a = Math.abs(v), h = Math.floor(a / 60), m = a % 60;
+    return (v > 0 ? '+' : '−') + (h ? h + ' h' : '') + (m ? (h ? ' ' : '') + m + ' min' : '');
+  }
+
   // ---------- Replay ----------
   var DAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
   function dayLabel(d) {
@@ -171,7 +177,7 @@
   }
   V.playReplay = function (s, prog) {
     Player.start({
-      kind: 'replay', url: API.replayUrl(s.stream_id, prog),
+      kind: 'replay', url: API.replayUrl(s.stream_id, prog), replay: { streamId: s.stream_id, prog: prog, off: 0 },
       title: prog.title || 'Replay', sub: U.cleanName(s.name) + ' · ' + dayLabel(prog.start) + ' ' + U.hm(prog.start) + ' – ' + U.hm(prog.end),
       startMs: 0
     });
@@ -408,6 +414,7 @@
       row('subColor', 'Couleur des sous-titres', '', colorLabel[s.subColor] || 'Blancs') +
       row('introSkip', 'Bouton « Passer l\'intro »', 'Durée sautée au début des épisodes', s.introSkip ? s.introSkip + ' s' : 'Désactivé') +
       row('autoNext', 'Épisode suivant automatique', 'Enchaîne les épisodes d\'une série', s.autoNext ? 'Oui' : 'Non') +
+      row('epgShift', 'Décalage du guide TV', 'Si les horaires des programmes sont en avance ou en retard', epgShiftLabel(+s.epgShift || 0)) +
       head('Contenu') +
       row('tmdb', 'Clé API TMDB', TMDB.enabled() ? 'Images, bandes-annonces et recommandations activées · tuto et test de la clé' : 'Facultatif · appuie ici pour le tuto pas à pas (clé gratuite)', TMDB.enabled() ? 'Configurée' : 'Non configurée') +
       row('reload', 'Recharger les listes', 'Récupère les nouvelles chaînes, films et séries (automatique toutes les 12 h)', '') +
@@ -438,6 +445,7 @@
         else if (k === 'subAuto') { Settings.set('subAuto', !Settings.get('subAuto')); App.refresh(); }
         else if (k === 'subSize') pick('Taille des sous-titres', ['small', 'normal', 'large', 'huge'].map(function (v) { return { label: sizeLabel[v], value: v }; }), 'subSize', applySubStyle);
         else if (k === 'subColor') pick('Couleur des sous-titres', ['white', 'yellow', 'box'].map(function (v) { return { label: colorLabel[v], value: v }; }), 'subColor', applySubStyle);
+        else if (k === 'epgShift') pick('Décalage du guide TV', [-180, -120, -90, -60, -30, 0, 30, 60, 90, 120, 180].map(function (v) { return { label: epgShiftLabel(v) + (v === 0 ? ' (aucun)' : ''), value: v }; }), 'epgShift', function () { API.epgCache = {}; API.cache = Object.keys(API.cache).reduce(function (o, k) { if (k.indexOf('fullepg_') !== 0) o[k] = API.cache[k]; return o; }, {}); });
         else if (k === 'audioLang') pick('Langue préférée', Object.keys(Player.LANGS).map(function (c) { return { label: Player.LANGS[c].name, value: c }; }).concat([{ label: 'Version originale (ne rien changer)', value: 'orig' }]), 'audioLang');
         else if (k === 'introSkip') pick('Passer l\'intro', [{ label: 'Désactivé', value: 0 }, { label: '60 secondes', value: 60 }, { label: '85 secondes', value: 85 }, { label: '90 secondes', value: 90 }, { label: '120 secondes', value: 120 }], 'introSkip');
         else if (k === 'autoNext') { Settings.set('autoNext', !Settings.get('autoNext')); App.refresh(); }
