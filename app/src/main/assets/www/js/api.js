@@ -81,7 +81,16 @@
     var acc = { server: normServer(server), user: String(user || '').trim(), pass: String(pass || '').trim() };
     var prev = API.account;
     API.account = acc;
-    return getJson(base()).then(function (r) {
+    // Many Xtream panels serve plain HTTP (often on :8080). If the user typed https:// and the
+    // TLS handshake fails, retry once over http:// and keep that address if it works.
+    var first = getJson(base()).catch(function (e) {
+      var msg = String((e && e.message) || e);
+      if (!/^https:/i.test(acc.server) || !/tls|ssl|handshake|certificat|cleartext|plaintext/i.test(msg)) throw e;
+      acc.server = acc.server.replace(/^https:/i, 'http:');
+      API.account = acc;
+      return getJson(base());
+    });
+    return first.then(function (r) {
       if (!r || !r.user_info) throw new Error('Réponse inattendue : vérifie l\'adresse du serveur');
       if (String(r.user_info.auth) !== '1') throw new Error('Identifiant ou mot de passe incorrect');
       var st = String(r.user_info.status || '').toLowerCase();
