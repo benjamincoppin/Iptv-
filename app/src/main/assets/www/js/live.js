@@ -247,6 +247,7 @@
   }
 
   function play(s) {
+    if (s) s._langFor = null;
     playing = s; triedAlt = false; retried = false;
     shift = null;
     U.$$('.ch.playing', el).forEach(function (b) { b.classList.remove('playing'); });
@@ -283,6 +284,11 @@
   L.onEvent = function (type, data) {
     var ld = el && el.querySelector('.panel ~ .loading');
     if (type === 'prepared' || type === 'rendering' || type === 'buffered') {
+      // preferred language as soon as the tracks are known (checked a few times, tracks can arrive late)
+      if (playing && playing._langFor !== playing.stream_id + ':' + (shift ? shift.mode : '')) {
+        var key = playing.stream_id + ':' + (shift ? shift.mode : '');
+        [300, 1500, 4000].forEach(function (ms) { setTimeout(function () { if (playing && playing._langFor !== key && Player.applyAudioPref()) playing._langFor = key; }, ms); });
+      }
       if (ld) ld.style.display = 'none';
       if (playing && Settings.get('liveFormat') === 'auto') API.workingLiveFormat = playing._fmt;
       updateInfo();

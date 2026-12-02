@@ -364,7 +364,8 @@
       row('player', 'Lecteur vidéo', 'Intégré, ou externe (VLC, MX Player…)', s.player === 'external' ? 'Externe' : 'Intégré') +
       row('aspectLive', 'Format d\'image · TV en direct', 'Original, 16:9, 4:3, étirer ou zoom', Aspect.labels[Aspect.get('live')]) +
       row('aspectVod', 'Format d\'image · Films et séries', 'Original, 16:9, 4:3, étirer ou zoom', Aspect.labels[Aspect.get('vod')]) +
-      row('subAuto', 'Sous-titres français automatiques', 'Activés quand le son n\'est pas en français et qu\'une piste française existe', s.subAuto ? 'Oui' : 'Non') +
+      row('audioLang', 'Langue préférée', 'Son choisi automatiquement dans cette langue dès qu\'un programme la propose (films, séries, replay, direct)', s.audioLang === 'orig' ? 'Version originale' : ((Player.LANGS[s.audioLang || 'fr'] || {}).name || 'Français')) +
+      row('subAuto', 'Sous-titres automatiques', 'Dans la langue préférée, quand le son n\'existe pas dans cette langue', s.subAuto ? 'Oui' : 'Non') +
       row('subSize', 'Taille des sous-titres', '', sizeLabel[s.subSize] || 'Normaux') +
       row('subColor', 'Couleur des sous-titres', '', colorLabel[s.subColor] || 'Blancs') +
       row('introSkip', 'Bouton « Passer l\'intro »', 'Durée sautée au début des épisodes', s.introSkip ? s.introSkip + ' s' : 'Désactivé') +
@@ -399,6 +400,7 @@
         else if (k === 'subAuto') { Settings.set('subAuto', !Settings.get('subAuto')); App.refresh(); }
         else if (k === 'subSize') pick('Taille des sous-titres', ['small', 'normal', 'large', 'huge'].map(function (v) { return { label: sizeLabel[v], value: v }; }), 'subSize', applySubStyle);
         else if (k === 'subColor') pick('Couleur des sous-titres', ['white', 'yellow', 'box'].map(function (v) { return { label: colorLabel[v], value: v }; }), 'subColor', applySubStyle);
+        else if (k === 'audioLang') pick('Langue préférée', Object.keys(Player.LANGS).map(function (c) { return { label: Player.LANGS[c].name, value: c }; }).concat([{ label: 'Version originale (ne rien changer)', value: 'orig' }]), 'audioLang');
         else if (k === 'introSkip') pick('Passer l\'intro', [{ label: 'Désactivé', value: 0 }, { label: '60 secondes', value: 60 }, { label: '85 secondes', value: 85 }, { label: '90 secondes', value: 90 }, { label: '120 secondes', value: 120 }], 'introSkip');
         else if (k === 'autoNext') { Settings.set('autoNext', !Settings.get('autoNext')); App.refresh(); }
         else if (k === 'tmdb') Modal.prompt('Clé API TMDB', 'Colle ta clé API TMDB personnelle (gratuite sur themoviedb.org → Paramètres → API). Laisse vide pour la retirer.', TMDB.key(), function (val) {

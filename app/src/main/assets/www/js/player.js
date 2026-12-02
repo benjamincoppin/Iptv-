@@ -51,7 +51,7 @@
   P.start = function (o) {
     autoRetried = false;
     // o: {kind, id, url, title, sub, startMs, hist, ext, next:function()->o|null, onClose}
-    opts = o; ended = false; seekTarget = null; skipState = { intro: false, credits: false, subsDone: false };
+    opts = o; ended = false; seekTarget = null; skipState = { intro: false, credits: false, subsDone: false, audioDone: false, introAt: 0, introOk: !(o.startMs > 15000) };
     var oldSkip = document.querySelector('#layer .skipbtn'); if (oldSkip) oldSkip.remove();
     if (Settings.get('player') === 'external') {
       if (Native.openExternal(o.url, o.title)) { saveHist(o.startMs || 0, 0); return; }
@@ -159,7 +159,8 @@
     readState();
     updateUi();
     skipButtons();
-    autoSubs();
+    autoAudio();
+    if (skipState.audioDone) autoSubs();
   }
 
   // ---------- "Passer l'intro" / "Épisode suivant" pendant le générique ----------
@@ -185,9 +186,15 @@
     if (!opts || opts.kind !== 'episode' || !state.prepared || !state.dur || U.$('.pl-msg', el) || U.$('.next-up', el) || Modal.isOpen()) { hideSkip(); return; }
     var pos = state.pos, dur = state.dur, intro = +Settings.get('introSkip') || 0;
     // Intro: first minutes of the episode
-    if (intro && !skipState.intro && pos > 3000 && pos < Math.min(300000, dur * 0.3)) {
-      showSkip('intro', 'Passer l\'intro', function () { skipState.intro = true; seekTarget = null; Native.seekTo(Math.min(dur - 5000, pos + intro * 1000)); state.pos += intro * 1000; showControls(); });
-      return;
+    // only when the episode is started from the beginning (not when resuming), shown for 7 seconds
+    if (intro && skipState.introOk && !skipState.intro && pos > 3000 && pos < Math.min(300000, dur * 0.3)) {
+      if (!skipState.introAt) skipState.introAt = Date.now();
+      if (Date.now() - skipState.introAt < 7000) {
+        showSkip('intro', 'Passer l\'intro', function () { skipState.intro = true; seekTarget = null; Native.seekTo(Math.min(dur - 5000, pos + intro * 1000)); state.pos += intro * 1000; showControls(); });
+        setTimeout(skipButtons, 7100);
+        return;
+      }
+      skipState.intro = true;
     }
     hideSkip('intro');
     // End credits: last 2 minutes (or last 4 %) when there is a next episode
@@ -199,8 +206,43 @@
     hideSkip('next');
   }
 
+  // ---------- langue préférée (son et sous-titres) ----------
+  var LANGS = {
+    fr: { name: 'Français', re: /(\bfr\b|\bfre\b|\bfra\b|fran[cç]ais|french|\bvf\b|\bvff\b|\bvfq\b|\bvfi\b|truefrench)/i },
+    en: { name: 'Anglais', re: /(\ben\b|\beng\b|english|anglais)/i },
+    es: { name: 'Espagnol', re: /(\bes\b|\bspa\b|\besp\b|spanish|espa[nñ]ol|espagnol|castellano)/i },
+    de: { name: 'Allemand', re: /(\bde\b|\bger\b|\bdeu\b|german|deutsch|allemand)/i },
+    it: { name: 'Italien', re: /(\bit\b|\bita\b|italian|italiano|italien)/i },
+    pt: { name: 'Portugais', re: /(\bpt\b|\bpor\b|portug)/i },
+    ar: { name: 'Arabe', re: /(\bar\b|\bara\b|arab)/i },
+    tr: { name: 'Turc', re: /(\btr\b|\btur\b|turkish|t[uü]rk[cç]e|turc)/i },
+    nl: { name: 'Néerlandais', re: /(\bnl\b|\bdut\b|\bnld\b|dutch|nederlands|n[ée]erlandais)/i },
+    pl: { name: 'Polonais', re: /(\bpl\b|\bpol\b|polish|polski|polonais)/i }
+  };
+  P.LANGS = LANGS;
+  function prefLang() { return Settings.get('audioLang') || 'fr'; }
+  function isLang(name, code) { var l = LANGS[code]; return !!(l && l.re.test(String(name || ''))); }
+  // Picks the audio track in the preferred language whenever the programme has one
+  P.applyAudioPref = function () {
+    var code = prefLang();
+    if (code === 'orig') return true;
+    var audio = [];
+    try { audio = JSON.parse(Native.audioTracks()); } catch (e) { return false; }
+    audio = audio.filter(function (t) { return t.index >= 0; });
+    if (!audio.length) return false;
+    var cur = audio.filter(function (t) { return t.selected; })[0];
+    if (cur && isLang(cur.lang, code)) return true;
+    var want = audio.filter(function (t) { return isLang(t.lang, code) && t.supported !== false; })[0] || audio.filter(function (t) { return isLang(t.lang, code); })[0];
+    if (want) { Native.selectAudio(want.index); U.toast('Son en ' + LANGS[code].name.toLowerCase()); }
+    return true;
+  };
+  function autoAudio() {
+    if (skipState.audioDone || !state.prepared) return;
+    if (P.applyAudioPref() || state.pos > 8000) skipState.audioDone = true;
+  }
+
   // ---------- sous-titres ----------
-  function isFrench(name) { return /(\bfr\b|fre\b|fra\b|fran[cç]ais|french|\bvf\b|vff|vfq)/i.test(String(name || '')); }
+  function isFrench(name) { return isLang(name, prefLang() === 'orig' ? 'fr' : prefLang()); }
   function autoSubs() {
     if (skipState.subsDone || !state.prepared || !Settings.get('subAuto') || opts.kind === 'replay') return;
     var subs = [], audio = [];
@@ -211,7 +253,7 @@
     if (!curAudio || isFrench(curAudio.lang)) return;           // already French audio
     if (subs.some(function (t) { return t.selected && t.index >= 0; })) return; // subtitles already on
     var fr = subs.filter(function (t) { return t.index >= 0 && isFrench(t.lang) && !/forc/i.test(t.lang); })[0] || subs.filter(function (t) { return t.index >= 0 && isFrench(t.lang); })[0];
-    if (fr) { Native.selectSub(fr.index); U.toast('Sous-titres français activés'); }
+    if (fr) { Native.selectSub(fr.index); U.toast('Sous-titres en ' + (LANGS[prefLang()] || LANGS.fr).name.toLowerCase() + ' activés'); }
   }
   function subsMenu() {
     var subs = [];
